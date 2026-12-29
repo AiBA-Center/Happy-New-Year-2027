@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>จุดพลุปีใหม่ 2570</title>
+<title>PIM Fireworks 2027</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Charm:wght@400;700&family=IBM+Plex+Sans+Thai+Looped:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -41,7 +41,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 </style>
 <header class="bar">
   <div class="title">
-    <h1 id="headline">ฟ้าคืนข้ามปี</h1>
+    <h1 id="headline">PIM Fireworks 2027</h1>
     <p id="countdown">กำลังนับถอยหลัง…</p>
     <p id="status">แตะท้องฟ้าตรงไหนก็ได้เพื่อจุดพลุ</p>
   </div>
@@ -103,7 +103,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   </fieldset>
   <div class="opts">
     <label>ประเภทพลุ
-      <select id="kind"><option value="-1">สุ่ม</option><option value="0">ดอกโบตั๋น</option><option value="1">เบญจมาศ</option><option value="2">ต้นหลิว</option><option value="3">วงแหวน</option><option value="4">แตกประกาย</option><option value="5">สองชั้น</option><option value="6">หัวใจ</option></select></label>
+      <select id="kind"><option value="-1">สุ่ม</option><option value="0">ดอกโบตั๋น</option><option value="1">เบญจมาศ</option><option value="2">ต้นหลิว</option><option value="3">วงแหวน</option><option value="4">แตกประกาย</option><option value="5">สองชั้น</option><option value="6">หัวใจ</option><option value="7">ปาล์ม</option></select></label>
     <label>การกระจาย
       <select id="eff"><option value="0">ปกติ</option><option value="1">กระจายกว้าง</option><option value="2">ระยิบระยับ</option><option value="3">หางยาวร่วงโรย</option><option value="4">แตกประกายซ้ำ</option><option value="-1">สุ่ม</option></select></label>
     <label>โคมลอย
@@ -272,45 +272,59 @@ function drawProcSky(){
   }
 }
 /* ---------- พลุ ---------- */
-const rockets=[],parts=[],flashes=[],labels=[];
+const rockets=[],parts=[],flashes=[],labels=[],laters=[];
 let lastLaunch=0,nextAmbient=2.5;
-const KINDS=7;
+const KINDS=8;
 function launch(xf,yf,hue,kind,big,delay,who,eff){
   rockets.push({x0:clamp(xf,.03,.97)*W+R(-12,12),xf:clamp(xf,.03,.97),yf:clamp(yf,.08,.78),t:-(delay||0),dur:R(.95,1.35),hue,kind,big:!!big,wob:R(0,6.28),who,eff:eff|0});
   lastLaunch=clock;
 }
-function spark(x,y,vx,vy,life,h,s,l,w,drag,g,fl,ck){
-  if(parts.length>(small?3500:7000))return;
-  parts.push({x,y,px:x,py:y,vx,vy,life,max:life,h,s,l,w,drag,g,fl,ck});
+function spark(x,y,vx,vy,life,h,s,l,w,drag,g,fl,ck,ex){
+  if(parts.length>(small?4000:9500))return;
+  const p={x,y,px:x,py:y,vx,vy,life,max:life,h,s,l,w,drag,g,fl,ck};
+  if(ex)Object.assign(p,ex);
+  parts.push(p);
 }
 /* eff: 0 ปกติ 1 กระจายกว้าง 2 ระยิบระยับ 3 หางยาวร่วงโรย 4 แตกประกายซ้ำ */
 function explode(x,y,hue,kind,big,eff){
   const M={sp:eff===1?1.35:1,life:eff===2?1.3:eff===3?1.7:1,g:eff===3?2.1:1,drag:eff===3?.01:0,strobe:eff===2,ck:eff===4};
-  const S=Math.min(W,hy)/720*(big?1.4:1)*R(.85,1.1),n=Math.round((small?85:150)*(big?1.35:1)*(eff===1?1.25:1));
+  const S=Math.min(W,hy)/720*(big?1.4:1)*R(.9,1.08),N=c=>Math.round(c*(small?.6:1)*(big?1.3:1)*(eff===1?1.25:1));
   flashes.push({x,y,h:hue,a:1,r:260*S*M.sp});boom(big?.55:.35,x/W);
-  const shell=(count,speed,h,o)=>{
-    for(let i=0;i<count;i++){
-      const z=R(-1,1),th=R(0,6.283),r=o.ring?1:Math.sqrt(1-z*z),v=speed*S*M.sp*(o.ring?R(.97,1.03):R(.9,1));
-      spark(x,y,Math.cos(th)*r*v,Math.sin(th)*r*v*(o.ring?.45:1),R(o.life*.8,o.life*1.15)*M.life,h+R(-8,8),o.sat,o.lit,o.w,Math.min(.985,o.drag+M.drag),o.g*M.g,M.strobe?2:o.fl,o.ck||M.ck);
-    }
-  };
-  if(kind===0)shell(n,340,hue,{life:1.5,sat:100,lit:62,w:1.6,drag:.962,g:55,fl:true});
-  else if(kind===1){shell(n*1.2|0,400,hue,{life:2,sat:90,lit:66,w:1.3,drag:.955,g:40,fl:true});shell(n*.3|0,170,(hue+40)%360,{life:1.2,sat:100,lit:70,w:1.5,drag:.96,g:40})}
-  else if(kind===2)shell(n*1.1|0,300,hue,{life:3.1,sat:95,lit:60,w:1.2,drag:.972,g:95,fl:true});
-  else if(kind===3){shell(n*.6|0,360,hue,{life:1.5,sat:100,lit:64,w:1.8,drag:.96,g:45,ring:true});shell(n*.35|0,150,(hue+180)%360,{life:1.1,sat:100,lit:68,w:1.5,drag:.96,g:45})}
-  else if(kind===4)shell(n,330,hue,{life:1.25,sat:100,lit:62,w:1.6,drag:.96,g:55,ck:true});
-  else if(kind===6){
-    for(let i=0;i<n;i++){
-      const t=i/n*6.283,v=20*S*M.sp*R(.97,1.03);
-      spark(x,y,16*Math.pow(Math.sin(t),3)*v,-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))*v,R(1.4,1.8)*M.life,hue+R(-6,6),100,64,1.9,Math.min(.985,.958+M.drag),30*M.g,M.strobe?2:true,M.ck);
-    }
-    shell(n*.25|0,110,(hue+30)%360,{life:1,sat:100,lit:72,w:1.4,drag:.96,g:40});
+  const put=(vx,vy,o)=>{const lv=o.lv||.15;spark(x,y,vx*S*M.sp,vy*S*M.sp,R(o.life*(1-lv),o.life*(1+lv))*M.life,(o.h??hue)+R(-6,6),o.sat??100,o.lit??62,o.w??1.5,Math.min(.985,(o.drag??.96)+M.drag),(o.g??45)*M.g,M.strobe?2:(o.fl||false),o.ck||M.ck,o.ex)};
+  const sphere=(count,speed,o)=>{for(let i=0;i<count;i++){const z=R(-1,1),th=R(0,6.283),r=Math.sqrt(1-z*z),v=speed*R(.9,1);put(Math.cos(th)*r*v,Math.sin(th)*r*v,o)}};
+  const ring=(count,speed,rot,sq,o)=>{const cr=Math.cos(rot),sr=Math.sin(rot);for(let i=0;i<count;i++){const a=i/count*6.283,ux=Math.cos(a)*speed,uy=Math.sin(a)*speed*sq;put(ux*cr-uy*sr,ux*sr+uy*cr,o)}};
+  const h2=(hue+150)%360;
+  if(kind===0){            /* ดอกโบตั๋น: ดาวกลมเป็นเม็ด ไม่มีหาง เปลี่ยนสีกลางทาง */
+    sphere(N(120),330,{life:1.35,drag:.955,g:38,w:1.9,ex:{dot:1,h2:(hue+110)%360}});
+  }else if(kind===1){      /* เบญจมาศ: เส้นหางยาวเป็นซี่จากศูนย์กลาง */
+    sphere(N(110),410,{life:1.9,drag:.962,g:32,w:1.1,lit:68,fl:true,ex:{tr:.5}});
+  }else if(kind===2){      /* ต้นหลิว: ดาวน้อย ช้า หนัก ทิ้งม่านประกายห้อยลงมา */
+    sphere(N(56),280,{life:3.3,drag:.974,g:110,w:1.3,sat:85,lit:68,fl:true,ex:{tr:.9,trl:1.8}});
+  }else if(kind===3){      /* วงแหวน: วงรีคมสองวงไขว้กัน ไม่มีไส้ */
+    const rot=R(0,3.14);
+    ring(N(70),350,rot,.36,{life:1.5,drag:.962,g:22,w:2.1,ex:{dot:1}});
+    ring(N(40),215,rot+1.57,.36,{h:h2,life:1.35,drag:.962,g:22,w:1.9,ex:{dot:1}});
+  }else if(kind===4){      /* แตกประกาย: ลูกแรกหรี่ แล้วแตกเป็นประกายขาวทองทั่วฟ้า */
+    sphere(N(95),310,{life:.95,lv:.5,lit:46,w:1,drag:.957,g:50,ck:true});
+  }else if(kind===5){      /* สองชั้น: ลูกนอกแตกก่อน แล้วลูกในอีกสีแตกตาม */
+    sphere(N(100),400,{life:1,drag:.957,g:38,w:1.3,fl:true});
+    laters.push({t:clock+.55,fn:()=>{
+      flashes.push({x,y,h:h2,a:.9,r:210*S});boom(.3,x/W);
+      sphere(N(90),235,{h:h2,life:1.4,drag:.957,g:45,w:2,ex:{dot:1}});
+    }});
+  }else if(kind===6){      /* หัวใจ */
+    const n=N(140);
+    for(let i=0;i<n;i++){const t=i/n*6.283,v=20*R(.97,1.03);put(16*Math.pow(Math.sin(t),3)*v,-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))*v,{life:1.6,drag:.958,g:28,w:1.9,fl:true,ex:{dot:1}})}
+    sphere(N(26),110,{h:(hue+30)%360,life:1,lit:74,w:1.3});
+  }else{                   /* ปาล์ม: แขนหนาไม่กี่เส้น โค้งตกเหมือนใบปาล์ม */
+    for(let i=0;i<9;i++){const a=i/9*6.283+R(-.16,.16),v=R(300,370);put(Math.cos(a)*v,Math.sin(a)*v*.9-50,{life:2.1,drag:.972,g:125,w:2.6,lit:70,ex:{tr:1.7,trl:1.7}})}
+    sphere(N(22),90,{h:45,lit:82,life:.6});
   }
-  else{shell(n*.75|0,380,hue,{life:1.6,sat:100,lit:60,w:1.6,drag:.96,g:50,fl:true});shell(n*.5|0,210,(hue+150)%360,{life:1.4,sat:100,lit:66,w:1.6,drag:.96,g:50,fl:true})}
 }
 function stepFx(dt){
   fx.globalCompositeOperation="destination-out";fx.fillStyle="rgba(0,0,0,.2)";fx.fillRect(0,0,W,H);
   fx.globalCompositeOperation="lighter";fx.lineCap="round";
+  for(let i=laters.length-1;i>=0;i--)if(clock>=laters[i].t){const l=laters[i];laters.splice(i,1);l.fn()}
   for(let i=rockets.length-1;i>=0;i--){
     const r=rockets[i];r.t+=dt/r.dur;if(r.t<0)continue;
     const t=Math.min(r.t,1),p=1-(1-t)*(1-t),ty=r.yf*hy,y0=hy-3;
@@ -324,7 +338,7 @@ function stepFx(dt){
   for(let i=parts.length-1;i>=0;i--){
     const p=parts[i];p.life-=dt;
     if(p.life<=0){
-      if(p.ck)for(let k=0;k<3;k++)spark(p.x,p.y,R(-60,60),R(-60,60),R(.15,.4),45,60,90,1.2,.9,30,true);
+      if(p.ck&&p.y<hy)for(let k=0;k<6;k++)spark(p.x,p.y,R(-120,120),R(-120,120),R(.18,.5),R(35,55),70,92,1.4,.88,30,2);
       parts[i]=parts[parts.length-1];parts.pop();continue;
     }
     const d=Math.pow(p.drag,f);p.vx*=d;p.vy=p.vy*d+p.g*dt;
@@ -332,8 +346,10 @@ function stepFx(dt){
     if(p.y>hy)continue;
     const q=p.life/p.max;let a=Math.min(1,q*1.8);
     if(p.fl===2){if(Math.random()<.45)a*=.12}else if(p.fl&&q<.45&&Math.random()<.5)a*=.25;
-    fx.strokeStyle=`hsla(${p.h},${p.s}%,${p.l+30*q*q}%,${a})`;fx.lineWidth=p.w;
-    fx.beginPath();fx.moveTo(p.px,p.py);fx.lineTo(p.x,p.y);fx.stroke();
+    const col=`hsla(${p.h2!==undefined&&q<.5?p.h2:p.h},${p.s}%,${p.l+30*q*q}%,${a})`;
+    if(p.dot){fx.fillStyle=col;fx.beginPath();fx.arc(p.x,p.y,p.w*(.55+.6*q),0,6.283);fx.fill()}
+    else{fx.strokeStyle=col;fx.lineWidth=p.w;fx.beginPath();fx.moveTo(p.px,p.py);fx.lineTo(p.x,p.y);fx.stroke()}
+    if(p.tr){let c=p.tr*f*(small?.6:1);while(c>Math.random()){spark(p.x,p.y,p.vx*.04+R(-5,5),p.vy*.04+R(-3,8),R(.3,.6)*(p.trl||1),p.h,85,66,.9,.9,22,true);c-=1}}
   }
 }
 
