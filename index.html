@@ -46,6 +46,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
     <p id="status">แตะท้องฟ้าตรงไหนก็ได้เพื่อจุดพลุ</p>
   </div>
   <div class="tools">
+    <button class="chip" id="hideBtn" type="button" aria-pressed="false">ซ่อนแผงอวยพร</button>
     <button class="chip" id="soundBtn" type="button" aria-pressed="false">เสียงพลุ: ปิด</button>
     <button class="chip" id="listBtn" type="button" aria-expanded="false" aria-controls="drawer">คำอวยพร <span id="count">0</span></button>
   </div>
@@ -68,6 +69,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .composer{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(calc(100% - 32px),760px);background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:12px;display:grid;grid-template-columns:150px 1fr auto;gap:8px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .composer input[type=text]{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-width:0;width:100%}
 .composer input::placeholder{color:var(--dim)}
+.composer[hidden]{display:none}
 .send{background:linear-gradient(180deg,#ffd58c,#f2a13c);color:#2a1600;border:0;border-radius:10px;padding:9px 18px;font-weight:600;cursor:pointer;white-space:nowrap}
 .send:hover{filter:brightness(1.08)}
 .send:disabled{opacity:.5;cursor:default}
@@ -138,25 +140,90 @@ const POLL_SECONDS=10;
 const $=id=>document.getElementById(id);
 const skyC=$("sky"),fxC=$("fx"),topC=$("top");
 const fx=fxC.getContext("2d"),tp=topC.getContext("2d");
-const landC=document.createElement("canvas");
 const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
 const R=(a,b)=>a+Math.random()*(b-a);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function seeded(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0)/4294967296}
 
-let W=0,H=0,hy=0,dpr=1,small=false,twinkles=[],townLights=[];
+let W=0,H=0,hy=0,dpr=1,small=false,twinkles=[];
+
+/* ---------- ฉากจากภาพถ่าย + ความสว่างตามเวลาประเทศไทย ---------- */
+const NIGHT_DARK=.5;            /* ความมืดตอนกลางคืน 0 = เท่าภาพจริง, 1 = ดำสนิท */
+const bg=new Image();let bgOk=false,day=0;
+bg.onload=()=>{bgOk=true;if(W)drawSky()};bg.src="bg.jpg";
+function thaiHour(){
+  try{
+    const p=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Bangkok",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date());
+    return +p.find(x=>x.type==="hour").value%24+ +p.find(x=>x.type==="minute").value/60;
+  }catch(e){const d=new Date();return(d.getUTCHours()+7)%24+d.getUTCMinutes()/60}
+}
+/* 0 = กลางคืน, 1 = กลางวัน ไล่ระดับช่วงรุ่งเช้า (05:45–07:15) และพลบค่ำ (17:15–18:45) */
+function daylight(){
+  const t=thaiHour(),ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
+  return Math.min(ss(5.75,7.25,t),1-ss(17.25,18.75,t));
+}
+/* เมฆ: วาดลายเมฆต่อเนื่องไว้ครั้งเดียว แล้วเลื่อนช้าๆ ตลอดเวลา */
+const cloudC=document.createElement("canvas");
+(function makeClouds(){
+  const cw=1024,chh=400,c=cloudC.getContext("2d"),rnd=seeded(909);cloudC.width=cw;cloudC.height=chh;
+  for(let k=0;k<20;k++){
+    const cx=rnd()*cw,cy=40+Math.pow(rnd(),.8)*300,spread=70+rnd()*110;
+    for(let i=0;i<16;i++){
+      const x=cx+(rnd()+rnd()-1)*spread,y=cy+(rnd()+rnd()-1)*24,r=26+rnd()*58;
+      for(const ox of[-cw,0,cw]){
+        const g=c.createRadialGradient(x+ox,y,0,x+ox,y,r);
+        g.addColorStop(0,"rgba(196,206,236,.07)");g.addColorStop(1,"rgba(196,206,236,0)");
+        c.fillStyle=g;c.fillRect(x+ox-r,y-r,r*2,r*2);
+      }
+    }
+  }
+  c.globalCompositeOperation="destination-in";
+  const m=c.createLinearGradient(0,0,0,chh);m.addColorStop(0,"rgba(0,0,0,.5)");m.addColorStop(.25,"#000");m.addColorStop(.7,"#000");m.addColorStop(1,"rgba(0,0,0,0)");
+  c.fillStyle=m;c.fillRect(0,0,cw,chh);
+})();
+function drawClouds(){
+  const ch=H*.66,sc=ch/400,tw=1024*sc*2.2,t=calm?0:clock;
+  tp.globalCompositeOperation="source-over";
+  for(const[sp,al,oy,ph]of[[4,1,0,0],[8,.6,ch*.14,.5]]){
+    tp.globalAlpha=al*(.22+.5*day);
+    for(let x=-((t*sp*sc+ph*tw)%tw);x<W;x+=tw)tp.drawImage(cloudC,x,oy,tw,ch);
+  }
+  tp.globalAlpha=1;
+}
 
 /* ---------- ฉากท้องฟ้า (วาดครั้งเดียวต่อขนาดจอ) ---------- */
 function resize(){
   W=document.body.clientWidth;H=document.body.clientHeight;
   dpr=Math.min(window.devicePixelRatio||1,2);small=W<700;
-  hy=Math.round(H*(small?.8:.83));
-  for(const c of[skyC,fxC,topC,landC]){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}
+  hy=Math.round(H*.95);
+  for(const c of[skyC,fxC,topC]){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}
   fx.setTransform(dpr,0,0,dpr,0,0);tp.setTransform(dpr,0,0,dpr,0,0);
-  drawSky();drawLand();
+  drawSky();
 }
 function drawSky(){
+  day=daylight();
+  const c=skyC.getContext("2d");
+  if(bgOk){
+    c.setTransform(dpr,0,0,dpr,0,0);c.globalCompositeOperation="source-over";
+    const sc=Math.max(W/bg.naturalWidth,H/bg.naturalHeight),dw=bg.naturalWidth*sc,dh=bg.naturalHeight*sc;
+    c.drawImage(bg,clamp(W/2-dw*.6,W-dw,0),H-dh,dw,dh);
+    const rnd=seeded(31);twinkles=[];
+    for(let i=0;i<(small?70:150);i++)twinkles.push({x:rnd()*W,y:Math.pow(rnd(),1.3)*H*.6,s:.5+rnd()*.9,col:["190,210,255","255,255,255","255,236,200"][rnd()*3|0],a:.5+rnd()*.5,ph:rnd()*6.28,sp:.8+rnd()*2.4});
+  }else drawProcSky();
+  c.setTransform(dpr,0,0,dpr,0,0);c.globalCompositeOperation="source-over";
+  c.fillStyle=`rgba(2,4,14,${NIGHT_DARK*(1-day)})`;c.fillRect(0,0,W,H);
+  if(day>0){
+    c.globalCompositeOperation="screen";
+    let g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,`rgba(70,130,220,${.8*day})`);g.addColorStop(1,`rgba(175,208,245,${.7*day})`);
+    c.fillStyle=g;c.fillRect(0,0,W,H);
+    const tw=Math.exp(-Math.pow((day-.35)/.22,2));
+    g=c.createLinearGradient(0,H,0,H*.3);g.addColorStop(0,`rgba(255,140,80,${.45*tw})`);g.addColorStop(1,"rgba(255,140,80,0)");
+    c.fillStyle=g;c.fillRect(0,0,W,H);
+    c.globalCompositeOperation="source-over";
+  }
+}
+function drawProcSky(){
   const c=skyC.getContext("2d"),rnd=seeded(2570);
   const g3=()=>(rnd()+rnd()+rnd()-1.5)/1.5;
   c.setTransform(dpr,0,0,dpr,0,0);c.globalCompositeOperation="source-over";
@@ -204,32 +271,6 @@ function drawSky(){
     }
   }
 }
-function hillY(x,far){
-  const k=H/800,u=x/W;
-  if(far)return hy-(14+12*Math.sin(x*.0042+1.3)+7*Math.sin(x*.0113+.4)+3*Math.sin(x*.031))*k;
-  const bank=Math.pow(Math.abs(u-.52)*2,2.4);
-  return hy-(3+bank*70*k+Math.abs(Math.sin(x*.71)*Math.sin(x*.173))*9*k*(.4+bank)+2*Math.sin(x*.05));
-}
-function drawLand(){
-  const c=landC.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
-  const rnd=seeded(77);
-  const shape=(far,col,refl)=>{
-    c.fillStyle=col;c.beginPath();c.moveTo(0,hy+ (far?0:2));
-    for(let x=0;x<=W;x+=2)c.lineTo(x,hillY(x,far));
-    c.lineTo(W,hy+(far?0:2));
-    if(refl)for(let x=W;x>=0;x-=2)c.lineTo(x,hy+(hy-hillY(x,far))*.55);
-    c.closePath();c.fill();
-  };
-  shape(true,"#0b1228",true);
-  townLights=[];
-  for(let i=0;i<22;i++){
-    const x=W*(.56+rnd()*.26),y=hy-1-rnd()*5*(H/800),warm=rnd()<.8;
-    townLights.push({x,y,col:warm?"255,205,140":"200,225,255",ph:rnd()*6});
-    c.fillStyle=`rgba(${warm?"255,205,140":"200,225,255"},.9)`;c.fillRect(x,y,1.3,1.3);
-  }
-  shape(false,"#03050b",true);
-}
-
 /* ---------- พลุ ---------- */
 const rockets=[],parts=[],flashes=[],labels=[];
 let lastLaunch=0,nextAmbient=2.5;
@@ -398,9 +439,9 @@ function frame(ms){
     tp.globalCompositeOperation="lighter";
     for(const s of twinkles){
       const k=.5+.5*Math.sin(clock*s.sp+s.ph);
-      tp.fillStyle=`rgba(${s.col},${s.a*k*.6})`;tp.beginPath();tp.arc(s.x,s.y,s.s*(.6+k*.5),0,6.283);tp.fill();
+      tp.fillStyle=`rgba(${s.col},${s.a*k*.6*(1-day)})`;tp.beginPath();tp.arc(s.x,s.y,s.s*(.6+k*.5),0,6.283);tp.fill();
     }
-    if(!shoot&&clock>nextShoot)shoot={x:R(.1,.8)*W,y:R(.04,.3)*hy,vx:R(380,620)*(Math.random()<.5?-1:1),vy:R(120,240),life:.7};
+    if(!shoot&&clock>nextShoot&&day<.3)shoot={x:R(.1,.8)*W,y:R(.04,.3)*hy,vx:R(380,620)*(Math.random()<.5?-1:1),vy:R(120,240),life:.7};
     if(shoot){
       shoot.life-=dt;shoot.x+=shoot.vx*dt;shoot.y+=shoot.vy*dt;
       const g=tp.createLinearGradient(shoot.x,shoot.y,shoot.x-shoot.vx*.14,shoot.y-shoot.vy*.14);
@@ -409,6 +450,7 @@ function frame(ms){
       if(shoot.life<=0){shoot=null;nextShoot=clock+R(9,22)}
     }
   }
+  drawClouds();
   tp.globalCompositeOperation="lighter";
   for(let i=flashes.length-1;i>=0;i--){
     const f=flashes[i];f.a-=dt*2.6;if(f.a<=0){flashes.splice(i,1);continue}
@@ -417,27 +459,6 @@ function frame(ms){
     tp.fillStyle=g;tp.fillRect(f.x-f.r,f.y-f.r,f.r*2,f.r*2);
   }
   drawLanterns();drawLabels(dt);
-  /* ผืนน้ำ + เงาสะท้อน */
-  tp.globalCompositeOperation="source-over";
-  let g=tp.createLinearGradient(0,hy,0,H);g.addColorStop(0,"#141c3a");g.addColorStop(.25,"#090f24");g.addColorStop(1,"#02040a");
-  tp.fillStyle=g;tp.fillRect(0,hy,W,H-hy);
-  tp.save();tp.beginPath();tp.rect(0,hy,W,H-hy);tp.clip();
-  tp.translate(0,hy);tp.scale(1,-.6);tp.translate(0,-hy);
-  tp.globalAlpha=.3;tp.drawImage(skyC,0,0,W,H);
-  tp.globalCompositeOperation="lighter";tp.globalAlpha=.5;tp.drawImage(fxC,0,0,W,H);
-  tp.restore();
-  tp.globalCompositeOperation="lighter";
-  for(const t of townLights){
-    const len=18+10*Math.sin(clock*1.3+t.ph);
-    g=tp.createLinearGradient(0,hy,0,hy+len);g.addColorStop(0,`rgba(${t.col},.38)`);g.addColorStop(1,`rgba(${t.col},0)`);
-    tp.fillStyle=g;tp.fillRect(t.x-.4+Math.sin(clock*2+t.ph),hy,1.8,len);
-  }
-  tp.globalCompositeOperation="source-over";tp.fillStyle="rgba(2,4,10,.3)";
-  for(let i=0;i<18;i++){
-    const u=Math.pow((i+.5)/18,1.7),y=hy+u*(H-hy),w=W*(.25+u*.6),x=((i*197.3+clock*(6+u*22)*(i%2?1:-1))%(W+w)+W+w)%(W+w)-w;
-    tp.fillRect(x,y,w,1+u*2.5);
-  }
-  tp.drawImage(landC,0,0,W,H);
   requestAnimationFrame(frame);
 }
 
@@ -484,7 +505,8 @@ function tick(){
   $("countdown").append("อีก ",Object.assign(document.createElement("b"),{textContent:(d?d+" วัน ":"")+TH(h)+":"+TH(m)+":"+TH(s)})," จะถึงปี "+(y+1+543));
 }
 function finale(){for(let i=0;i<44;i++)launch(R(.08,.92),R(.1,.6),R(0,360),Math.random()*KINDS|0,i%4===0,i*.42+R(0,.3))}
-resize();tick();setInterval(tick,1000);
+resize();setInterval(()=>{if(Math.abs(daylight()-day)>.004)drawSky()},60000);
+tick();setInterval(tick,1000);
 
 /* ---------- ร่วมกัน: room (พลุสด) + db (คำอวยพร) ---------- */
 let remote=[],localOnly=[];
@@ -562,6 +584,10 @@ $("form").addEventListener("submit",async e=>{
   $("sendBtn").disabled=false;
 });
 
+$("hideBtn").addEventListener("click",()=>{
+  const f=$("form");f.hidden=!f.hidden;
+  $("hideBtn").setAttribute("aria-pressed",f.hidden);$("hideBtn").textContent=f.hidden?"แสดงแผงอวยพร":"ซ่อนแผงอวยพร";
+});
 const drawer=$("drawer");
 const toggle=o=>{drawer.classList.toggle("open",o);$("listBtn").setAttribute("aria-expanded",o)};
 $("listBtn").addEventListener("click",()=>toggle(!drawer.classList.contains("open")));
