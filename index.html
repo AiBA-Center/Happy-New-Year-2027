@@ -23,8 +23,13 @@ button,input{font:inherit;color:inherit}
 <style>
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #top{touch-action:none;cursor:crosshair}
+/* โลโก้กลางฟ้า: อยู่หลังพลุ ขนาดจำกัดไม่ให้บังพลุ */
+.logo{position:absolute;left:50%;top:9%;transform:translateX(-50%);width:clamp(130px,20vw,250px);height:auto;pointer-events:none;user-select:none;filter:drop-shadow(0 0 18px rgba(0,0,20,.55))}
+@media (max-width:700px){.logo{top:150px;width:min(38vw,150px)}}
+@media (max-height:520px){.logo{width:110px;top:6%}}
 </style>
 <canvas id="sky" aria-hidden="true"></canvas>
+<img class="logo" src="logo.webp" alt="PIM Fireworks 2027" width="720" height="610">
 <canvas id="fx" aria-hidden="true"></canvas>
 <canvas id="top" role="img" aria-label="ท้องฟ้ายามค่ำคืน แตะเพื่อจุดพลุ"></canvas>
 
@@ -53,7 +58,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 </header>
 
 <style>
-.skywish{position:absolute;left:50%;top:24%;transform:translate(-50%,-50%);width:min(86vw,720px);text-align:center;pointer-events:none;opacity:0;transition:opacity 1.2s ease}
+.skywish{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);width:min(86vw,720px);text-align:center;pointer-events:none;opacity:0;transition:opacity 1.2s ease}
 .skywish.on{opacity:1}
 .skywish q{display:block;quotes:none;font:700 clamp(26px,5vw,48px)/1.25 var(--display);color:#fff3d6;text-shadow:0 0 22px rgba(255,190,90,.75),0 2px 10px rgba(0,0,0,.8);text-wrap:balance;overflow-wrap:anywhere}
 .skywish span{display:block;margin-top:8px;color:var(--lantern);font-size:15px;text-shadow:0 1px 8px #000}
@@ -90,6 +95,13 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .opts option{background:#0b1024;color:#eef0f7}
 .note{grid-column:1/-1;margin:0;color:var(--dim);font-size:13px;min-height:1.2em}
 @media (max-width:560px){.composer{grid-template-columns:1fr auto;bottom:10px}.composer #name{grid-column:1/-1}}
+@media (max-width:560px){
+  .presets{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+  .presets span,.preset{flex:none;white-space:nowrap}
+  .composer{padding:10px;gap:6px}
+  .title h1{font-size:20px}.title p{font-size:12px}
+  .chip{padding:4px 10px;font-size:12px}
+}
 </style>
 <form class="composer" id="form" autocomplete="off">
   <input type="text" id="name" maxlength="24" placeholder="ชื่อของคุณ" aria-label="ชื่อของคุณ">
