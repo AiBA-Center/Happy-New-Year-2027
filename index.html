@@ -69,7 +69,11 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .composer{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(calc(100% - 32px),760px);background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:12px;display:grid;grid-template-columns:150px 1fr auto;gap:8px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .composer input[type=text]{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-width:0;width:100%}
 .composer input::placeholder{color:var(--dim)}
-.composer[hidden]{display:none}
+.composer{transition:transform .35s ease,opacity .35s ease,visibility .35s}
+.composer.down{transform:translate(-50%,calc(100% + 24px));opacity:0;visibility:hidden;pointer-events:none}
+.presets{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--dim);font-size:13px}
+.preset{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;text-align:left}
+.preset:hover,.preset[aria-pressed="true"]{border-color:var(--lantern);color:var(--lantern)}
 .send{background:linear-gradient(180deg,#ffd58c,#f2a13c);color:#2a1600;border:0;border-radius:10px;padding:9px 18px;font-weight:600;cursor:pointer;white-space:nowrap}
 .send:hover{filter:brightness(1.08)}
 .send:disabled{opacity:.5;cursor:default}
@@ -89,8 +93,16 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 </style>
 <form class="composer" id="form" autocomplete="off">
   <input type="text" id="name" maxlength="24" placeholder="ชื่อของคุณ" aria-label="ชื่อของคุณ">
-  <input type="text" id="wish" maxlength="120" placeholder="เขียนคำอวยพรปีใหม่…" aria-label="คำอวยพรปีใหม่" required>
+  <input type="text" id="wish" maxlength="120" placeholder="เลือกคำอวยพรด้านล่าง หรือพิมพ์เอง…" aria-label="คำอวยพรปีใหม่" required>
   <button class="send" id="sendBtn" type="submit">จุดพลุอวยพร</button>
+  <div class="presets" id="presets" role="group" aria-label="เลือกคำอวยพรสำเร็จรูป">
+    <span>เลือกคำอวยพร</span>
+    <button class="preset" type="button">สวัสดีปีใหม่ 2570 ขอให้มีความสุขมาก ๆ</button>
+    <button class="preset" type="button">ขอให้สุขภาพแข็งแรง ร่ำรวยเงินทอง</button>
+    <button class="preset" type="button">ขอให้เรียนเก่ง งานปัง ปีนี้เป็นปีของเรา</button>
+    <button class="preset" type="button">ขอให้สมหวังทุกสิ่งที่ตั้งใจ</button>
+    <button class="preset" type="button">Happy New Year 2027 โชคดีตลอดปี</button>
+  </div>
   <fieldset class="colors">
     <legend>สีพลุ</legend>
     <label title="สุ่มสี"><input type="radio" name="hue" id="hue-rand" value="-1" checked><i style="--c:conic-gradient(#ff5a5a,#ffd24d,#6dff8b,#59c8ff,#c58bff,#ff5a5a)"></i></label>
@@ -624,7 +636,7 @@ $("form").addEventListener("submit",async e=>{
   const w=clean({text:$("wish").value,name:$("name").value,h:pickedHue()%360+(pickedKind()*100+pickedEff()*10)/1000,t:Date.now()},"me"+Date.now());
   if(!w)return;
   try{localStorage.setItem("ny-name",$("name").value.trim())}catch(e){}
-  $("wish").value="";skyWish(w);lastWish=w.text;try{localStorage.setItem("ny-wish",lastWish)}catch(e){}
+  $("wish").value="";markPreset();skyWish(w);setPanel(false);try{localStorage.setItem("ny-sent","1")}catch(e){}lastWish=w.text;try{localStorage.setItem("ny-wish",lastWish)}catch(e){}
   localOnly.unshift(w);renderList();
   if(!SHEET_API){saveLocal();note.textContent="ยังไม่ได้เชื่อม Google Sheet คำอวยพรนี้จึงเก็บไว้ในเครื่องนี้เท่านั้น";return}
   $("sendBtn").disabled=true;
@@ -638,10 +650,17 @@ $("form").addEventListener("submit",async e=>{
   $("sendBtn").disabled=false;
 });
 
-$("hideBtn").addEventListener("click",()=>{
-  const f=$("form");f.hidden=!f.hidden;
-  $("hideBtn").setAttribute("aria-pressed",f.hidden);$("hideBtn").textContent=f.hidden?"แสดงคำอวยพร":"ซ่อนคำอวยพร";
-});
+/* แผงคำอวยพร: ส่งแล้วเลื่อนลงเก็บ กดปุ่มมุมขวาบนเพื่อเปิดจุดครั้งถัดไป */
+function setPanel(open){
+  $("form").classList.toggle("down",!open);
+  $("hideBtn").setAttribute("aria-pressed",!open);$("hideBtn").textContent=open?"ซ่อนคำอวยพร":"แสดงคำอวยพร";
+}
+$("hideBtn").addEventListener("click",()=>setPanel($("form").classList.contains("down")));
+new MutationObserver(()=>{if($("form").classList.contains("down")&&note.textContent)status.textContent=note.textContent}).observe(note,{childList:true,characterData:true,subtree:true});
+const markPreset=()=>{for(const b of document.querySelectorAll(".preset"))b.setAttribute("aria-pressed",b.textContent===$("wish").value)};
+$("presets").addEventListener("click",e=>{const b=e.target.closest(".preset");if(!b)return;$("wish").value=b.textContent;markPreset()});
+$("wish").addEventListener("input",markPreset);
+try{if(localStorage.getItem("ny-sent"))setPanel(false)}catch(e){}
 const drawer=$("drawer");
 const toggle=o=>{drawer.classList.toggle("open",o);$("listBtn").setAttribute("aria-expanded",o)};
 $("listBtn").addEventListener("click",()=>toggle(!drawer.classList.contains("open")));
