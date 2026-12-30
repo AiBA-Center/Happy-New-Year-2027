@@ -203,9 +203,15 @@ let W=0,H=0,hy=0,dpr=1,small=false,twinkles=[];
 /* ---------- ฉากจากภาพถ่าย + ความสว่างตามเวลาประเทศไทย ---------- */
 const NIGHT_DARK=.25;           /* ความมืดเพิ่มตอนกลางคืน 0 = เท่าภาพจริง */
 /* ภาพต้นฉบับ 4 ช่วงเวลา (มุมเดียวกัน) ตึกจึงเป็นของจริงทุกช่วง ไม่มีการย้อมสีทับ */
-const SCENES={night:"bg.jpg",morning:"bg_morning.jpg",noon:"bg_noon.jpg",evening:"bg_evening.jpg"};
+const SCENES={night:"bg",morning:"bg_morning",noon:"bg_noon",evening:"bg_evening"};
+const EXTS=[".jpg",".png",".jpeg",".webp"];   /* ลองทีละนามสกุลจนเจอไฟล์ */
 const imgs={};let day=0;
-for(const k in SCENES){const im=new Image();im.onload=()=>{im.ok=true;if(W)drawSky()};im.src=SCENES[k];imgs[k]=im}
+for(const k in SCENES){
+  const im=new Image();let n=0;
+  im.onload=()=>{im.ok=true;if(W)drawSky()};
+  im.onerror=()=>{if(++n<EXTS.length)im.src=SCENES[k]+EXTS[n];else console.warn("ไม่พบภาพฉาก "+SCENES[k]+" (.jpg/.png)")};
+  im.src=SCENES[k]+EXTS[0];imgs[k]=im;
+}
 function thaiHour(){
   try{
     const p=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Bangkok",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date());
@@ -452,7 +458,7 @@ function drawLabels(dt){
     tp.beginPath();if(tp.roundRect)tp.roundRect(x-mw/2-14,y-8,mw+28,h,14);else tp.rect(x-mw/2-14,y-8,mw+28,h);
     tp.fill();tp.shadowBlur=0;tp.stroke();
     tp.font='600 13px "IBM Plex Sans Thai Looped",sans-serif';tp.fillStyle="#ffc46b";
-    tp.fillText("พลุอวยพรของคุณ · "+l.name,x,y);y+=24;
+    tp.fillText("พลุอวยพรของคุณ",x,y);y+=24;
     tp.font='700 22px Charm,"IBM Plex Sans Thai Looped",serif';tp.fillStyle="#fff3d6";
     for(const s of l.lines){tp.fillText(s,x,y);y+=32}
     tp.globalAlpha=1;
@@ -698,7 +704,7 @@ function skyWish(w,show){
   (function next(){
     const it=swQueue.shift();if(!it){swBusy=false;return}
     const q=it.w,h=q.h,k=q.k,ef=q.e;
-    if(it.show){$("swText").textContent=q.text;$("swName").textContent="คำอวยพรของคุณ · "+q.name;$("skywish").classList.add("on")}
+    if(it.show){$("swText").textContent=q.text;$("swName").textContent="คำอวยพรของคุณ";$("skywish").classList.add("on")}
     launch(.5,.3,h,k,true,0,undefined,ef);launch(.26,.4,(h+40)%360,k,false,.5,undefined,ef);launch(.74,.4,(h+320)%360,k,false,.8,undefined,ef);
     setTimeout(()=>{$("skywish").classList.remove("on");setTimeout(next,it.show?1300:600)},it.show?4600:1800);
   })();
@@ -797,4 +803,4 @@ connect();
 })();
 </script>
 </body>
-</html>โ
+</html>
