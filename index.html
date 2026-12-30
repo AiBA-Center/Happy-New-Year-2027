@@ -24,14 +24,16 @@ button,input{font:inherit;color:inherit}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #top{touch-action:none;cursor:crosshair}
 /* โลโก้กลางฟ้า: อยู่หน้าสุดของฉาก ไม่มีพลุหรือข้อความทับ */
-.logo{position:absolute;left:50%;top:9%;transform:translateX(-50%);width:clamp(130px,20vw,250px);height:auto;pointer-events:none;user-select:none;filter:drop-shadow(0 0 18px rgba(0,0,20,.55))}
+.logo{position:absolute;left:50%;top:9%;transform:translateX(-50%);width:clamp(130px,20vw,250px);pointer-events:none;user-select:none}
+.logo img{display:block;width:100%;height:auto;filter:drop-shadow(0 0 18px rgba(0,0,20,.55))}
+.logo canvas{inset:-12%;width:124%;height:124%}
 @media (max-width:700px){.logo{top:104px;width:min(38vw,150px)}}
 @media (max-height:520px){.logo{width:110px;top:6%}}
 </style>
 <canvas id="sky" aria-hidden="true"></canvas>
 <canvas id="fx" aria-hidden="true"></canvas>
 <canvas id="top" role="img" aria-label="ท้องฟ้ายามค่ำคืน แตะเพื่อจุดพลุ"></canvas>
-<img class="logo" id="logo" src="logo.webp" alt="PIM Fireworks 2027" width="720" height="610">
+<div class="logo" id="logo"><img src="logo.webp" alt="PIM Fireworks 2027" width="720" height="610"><canvas id="logoFx" aria-hidden="true"></canvas></div>
 
 <style>
 .bar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px;pointer-events:none}
@@ -332,7 +334,7 @@ const rockets=[],parts=[],flashes=[],labels=[],laters=[];
 /* เขตจุดพลุ: เหนือแนวยอดตึก และเว้นรอบโลโก้ */
 let skyTop=0,LB={l:0,t:0,r:0,b:0};
 function logoBox(){const r=$("logo").getBoundingClientRect(),b=document.body.getBoundingClientRect();LB={l:r.left-b.left,t:r.top-b.top,r:r.right-b.left,b:r.bottom-b.top}}
-$("logo").addEventListener("load",logoBox);
+$("logo").querySelector("img").addEventListener("load",logoBox);
 function placeTarget(x,y){
   const floor=Math.max(70,skyTop-24),m=Math.min(70,W*.12);
   y=clamp(y,36,floor);x=clamp(x,24,W-24);
@@ -519,6 +521,45 @@ function nextOldWish(){
   return bag.pop();
 }
 
+/* ---------- โลโก้มีชีวิต: พลุในโลโก้แตกประกายตลอด และมีแสงวิบวับทั่วโลโก้ ---------- */
+const lfx=$("logoFx"),lc=lfx.getContext("2d"),LP=[],LG=[];
+const EM=[{x:.465,y:.21,h:42,t:0},{x:.208,y:.31,h:225,t:.35},{x:.832,y:.447,h:318,t:.7}];   /* ตำแหน่งพลุทอง ฟ้า ชมพู ในโลโก้ */
+function glint(x,y,sz,a){
+  lc.fillStyle=`rgba(255,246,214,${a})`;lc.beginPath();
+  for(let i=0;i<8;i++){const r=i%2?sz*.13:sz,t=i*.7854;lc.lineTo(x+Math.cos(t)*r,y+Math.sin(t)*r)}
+  lc.closePath();lc.fill();
+  const g=lc.createRadialGradient(x,y,0,x,y,sz*.7);g.addColorStop(0,`rgba(255,236,170,${a*.6})`);g.addColorStop(1,"rgba(255,236,170,0)");
+  lc.fillStyle=g;lc.fillRect(x-sz,y-sz,sz*2,sz*2);
+}
+function stepLogo(dt){
+  const w=LB.r-LB.l,h=LB.b-LB.t;if(w<20||h<20)return;
+  const cw=Math.round(w*1.24*dpr),chh=Math.round(h*1.24*dpr);
+  if(lfx.width!==cw||lfx.height!==chh){lfx.width=cw;lfx.height=chh}
+  lc.setTransform(dpr,0,0,dpr,0,0);lc.clearRect(0,0,w*1.24,h*1.24);
+  if(calm)return;
+  lc.translate(w*.12,h*.12);lc.globalCompositeOperation="lighter";lc.lineCap="round";
+  for(const e of EM){
+    e.t-=dt;if(e.t>0)continue;e.t=R(.55,1.15);
+    const n=20,sp=w*R(.2,.28);
+    for(let i=0;i<n;i++){const a=i/n*6.283+R(-.12,.12),v=sp*R(.55,1);LP.push({x:e.x*w,y:e.y*h,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:R(.6,.95),max:.95,h:e.h+R(-12,12)})}
+    LG.push({x:e.x*w,y:e.y*h,life:0,dur:.35,s:w*.07});
+  }
+  const dr=Math.pow(.1,dt);lc.lineWidth=Math.max(1,w*.007);
+  for(let i=LP.length-1;i>=0;i--){
+    const p=LP[i];p.life-=dt;if(p.life<=0){LP.splice(i,1);continue}
+    p.vx*=dr;p.vy=p.vy*dr+w*.1*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
+    const q=p.life/p.max;
+    lc.strokeStyle=`hsla(${p.h},100%,${62+30*q}%,${q*(Math.random()<.2?.4:1)})`;
+    lc.beginPath();lc.moveTo(p.x,p.y);lc.lineTo(p.x-p.vx*.06,p.y-p.vy*.06);lc.stroke();
+  }
+  if(LG.length<16&&Math.random()<dt*10){const a=R(0,6.283),r=Math.sqrt(Math.random());LG.push({x:(.5+Math.cos(a)*r*.46)*w,y:(.6+Math.sin(a)*r*.34)*h,life:0,dur:R(.45,.9),s:w*R(.022,.055)})}
+  for(let i=LG.length-1;i>=0;i--){
+    const g=LG[i];g.life+=dt;if(g.life>=g.dur){LG.splice(i,1);continue}
+    const k=Math.sin(Math.PI*g.life/g.dur);glint(g.x,g.y,g.s*(.4+.6*k),k);
+  }
+  glint(.783*w,.268*h,w*.075*(.75+.25*Math.sin(clock*3.2)),.85);       /* แฉกแสงมุมขวาบนของโลโก้ */
+}
+
 /* ---------- เฟรม ---------- */
 let clock=0,prev=0,shoot=null,nextShoot=R(6,14);
 function frame(ms){
@@ -527,7 +568,7 @@ function frame(ms){
     const w=nextOldWish();
     launch(R(.12,.88),R(.16,.5),w?w.h:R(0,360),w?w.k:Math.random()*KINDS|0,false,0,w&&isMine(w.id)?{name:w.name,text:w.text}:undefined,w?w.e:0);lastLaunch=clock-4.5;nextAmbient=clock+R(2.5,6);
   }
-  stepFx(dt);
+  stepFx(dt);stepLogo(dt);
   tp.clearRect(0,0,W,H);
   if(!calm){
     tp.globalCompositeOperation="lighter";
