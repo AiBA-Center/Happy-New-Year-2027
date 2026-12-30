@@ -23,21 +23,21 @@ button,input{font:inherit;color:inherit}
 <style>
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #top{touch-action:none;cursor:crosshair}
-/* โลโก้กลางฟ้า: อยู่หลังพลุ ขนาดจำกัดไม่ให้บังพลุ */
+/* โลโก้กลางฟ้า: อยู่หน้าสุดของฉาก ไม่มีพลุหรือข้อความทับ */
 .logo{position:absolute;left:50%;top:9%;transform:translateX(-50%);width:clamp(130px,20vw,250px);height:auto;pointer-events:none;user-select:none;filter:drop-shadow(0 0 18px rgba(0,0,20,.55))}
-@media (max-width:700px){.logo{top:150px;width:min(38vw,150px)}}
+@media (max-width:700px){.logo{top:104px;width:min(38vw,150px)}}
 @media (max-height:520px){.logo{width:110px;top:6%}}
 </style>
 <canvas id="sky" aria-hidden="true"></canvas>
-<img class="logo" src="logo.webp" alt="PIM Fireworks 2027" width="720" height="610">
 <canvas id="fx" aria-hidden="true"></canvas>
 <canvas id="top" role="img" aria-label="ท้องฟ้ายามค่ำคืน แตะเพื่อจุดพลุ"></canvas>
+<img class="logo" id="logo" src="logo.webp" alt="PIM Fireworks 2027" width="720" height="610">
 
 <style>
 .bar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px;pointer-events:none}
 .bar>*{pointer-events:auto}
 .title h1{font:700 clamp(26px,4.2vw,40px)/1.1 var(--display);margin:0;text-shadow:0 2px 18px rgba(0,0,0,.7);text-wrap:balance}
-.title p{margin:4px 0 0;color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums;text-shadow:0 1px 8px rgba(0,0,0,.8)}
+.title p{margin:0;color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums;text-shadow:0 1px 8px rgba(0,0,0,.8)}
 .title b{color:var(--lantern);font-weight:500}
 .tools{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;--claude-color:var(--ink);--claude-background:transparent}
 .chip{background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14px;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);white-space:nowrap}
@@ -52,9 +52,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 </style>
 <header class="bar">
   <div class="title">
-    <h1 id="headline">PIM Fireworks 2027</h1>
-    <p id="countdown">กำลังนับถอยหลัง…</p>
-    <p id="status">แตะท้องฟ้าตรงไหนก็ได้เพื่อจุดพลุ</p>
+    <p id="status">แตะท้องฟ้าเพื่อจุดพลุ</p>
   </div>
   <div class="tools">
     <button class="chip" id="hideBtn" type="button" aria-pressed="false">ซ่อนคำอวยพร</button>
@@ -157,6 +155,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .drawer li{border:1px solid var(--line);border-radius:12px;padding:10px 14px;overflow-wrap:anywhere}
 .drawer li strong{display:block;font:700 20px/1.35 var(--display);color:#fff3d6}
 .drawer li small{color:var(--lantern)}
+.drawer li.mine{border-color:var(--lantern);background:rgba(255,196,107,.12);box-shadow:0 0 14px rgba(255,196,107,.25)}
 .drawer li time{color:var(--dim);margin-left:6px}
 .empty{color:var(--dim);margin:0}
 </style>
@@ -256,7 +255,7 @@ function resize(){
   hy=Math.round(H*.95);
   for(const c of[skyC,fxC,topC]){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}
   fx.setTransform(dpr,0,0,dpr,0,0);tp.setTransform(dpr,0,0,dpr,0,0);
-  drawSky();
+  skyTop=H*.6;logoBox();drawSky();
 }
 function drawSky(){
   const sc=sceneNow(),c=skyC.getContext("2d"),A=imgs[sc.a],B=imgs[sc.b];
@@ -265,7 +264,7 @@ function drawSky(){
   const base=A.ok?A:B.ok?B:imgs.night.ok?imgs.night:null;
   if(!base)drawProcSky();
   else{
-    const put=im=>{const s=Math.max(W/im.naturalWidth,H/im.naturalHeight),dw=im.naturalWidth*s,dh=im.naturalHeight*s;c.drawImage(im,clamp(W/2-dw*.56,W-dw,0),H-dh,dw,dh)};
+    const put=im=>{const s=Math.max(W/im.naturalWidth,H/im.naturalHeight),dw=im.naturalWidth*s,dh=im.naturalHeight*s;c.drawImage(im,clamp(W/2-dw*.56,W-dw,0),H-dh,dw,dh);skyTop=H-dh+dh*.6};
     put(base);
     if(sc.k>0&&A.ok&&B.ok){c.globalAlpha=sc.k;put(B);c.globalAlpha=1}
     const rnd=seeded(31);twinkles=[];
@@ -324,10 +323,24 @@ function drawProcSky(){
 }
 /* ---------- พลุ ---------- */
 const rockets=[],parts=[],flashes=[],labels=[],laters=[];
+/* เขตจุดพลุ: เหนือแนวยอดตึก และเว้นรอบโลโก้ */
+let skyTop=0,LB={l:0,t:0,r:0,b:0};
+function logoBox(){const r=$("logo").getBoundingClientRect(),b=document.body.getBoundingClientRect();LB={l:r.left-b.left,t:r.top-b.top,r:r.right-b.left,b:r.bottom-b.top}}
+$("logo").addEventListener("load",logoBox);
+function placeTarget(x,y){
+  const floor=Math.max(70,skyTop-24),m=Math.min(70,W*.12);
+  y=clamp(y,36,floor);x=clamp(x,24,W-24);
+  if(LB.r>LB.l&&x>LB.l-m&&x<LB.r+m&&y>LB.t-m&&y<LB.b+m){
+    const toL=LB.l-m,toR=LB.r+m;
+    if(toL>30&&(x<(LB.l+LB.r)/2||toR>W-30))x=toL;else if(toR<W-30)x=toR;else y=Math.min(LB.b+m,floor);
+  }
+  return[x,y];
+}
 let lastLaunch=0,nextAmbient=2.5;
 const KINDS=8;
 function launch(xf,yf,hue,kind,big,delay,who,eff){
-  rockets.push({x0:clamp(xf,.03,.97)*W+R(-12,12),xf:clamp(xf,.03,.97),yf:clamp(yf,.08,.78),t:-(delay||0),dur:R(.95,1.35),hue,kind,big:!!big,wob:R(0,6.28),who,eff:eff|0});
+  const[tx,ty]=placeTarget(xf*W,yf*hy);
+  rockets.push({tx,ty,x0:tx+R(-12,12),xf:clamp(xf,.03,.97),yf:clamp(yf,.08,.78),t:-(delay||0),dur:R(.95,1.35),hue,kind,big:!!big,wob:R(0,6.28),who,eff:eff|0});
   lastLaunch=clock;
 }
 function spark(x,y,vx,vy,life,h,s,l,w,drag,g,fl,ck,ex){
@@ -379,8 +392,8 @@ function stepFx(dt){
   for(let i=rockets.length-1;i>=0;i--){
     const r=rockets[i];r.t+=dt/r.dur;if(r.t<0)continue;
     if(!r.snd){r.snd=1;whoosh(r.xf)}
-    const t=Math.min(r.t,1),p=1-(1-t)*(1-t),ty=r.yf*hy,y0=hy-3;
-    const x=r.x0+(r.xf*W-r.x0)*p+Math.sin(r.wob+t*9)*3*(1-t),y=y0+(ty-y0)*p;
+    const t=Math.min(r.t,1),p=1-(1-t)*(1-t),ty=r.ty,y0=hy-3;
+    const x=r.x0+(r.tx-r.x0)*p+Math.sin(r.wob+t*9)*3*(1-t),y=y0+(ty-y0)*p;
     if(r.px!==undefined){fx.strokeStyle=`hsla(38,100%,82%,${.9-t*.5})`;fx.lineWidth=2;fx.beginPath();fx.moveTo(r.px,r.py);fx.lineTo(x,y);fx.stroke()}
     r.px=x;r.py=y;
     if(Math.random()<.8)spark(x,y,R(-14,14),R(20,70),R(.25,.55),36,100,70,1,.94,60);
@@ -426,26 +439,32 @@ function drawLabels(dt){
   tp.globalCompositeOperation="source-over";tp.textAlign="center";tp.textBaseline="top";
   for(let i=labels.length-1;i>=0;i--){
     const l=labels[i];l.life-=dt;if(l.life<=0){labels.splice(i,1);continue}
-    const a=clamp(l.life/1.2,0,1)*clamp((5.5-l.life)*3,0,1),mw=Math.min(380,W-40),x=clamp(l.x,mw/2+12,W-mw/2-12);
-    let y=Math.min(l.y+50,hy-140);
-    tp.globalAlpha=a;tp.shadowColor="rgba(0,0,0,.95)";tp.shadowBlur=8;
-    tp.font='700 19px Charm,"IBM Plex Sans Thai Looped",serif';tp.fillStyle=`hsl(${l.h},100%,82%)`;
-    tp.fillText("พลุอวยพรของ "+l.name,x,y);y+=30;
-    if(l.text){
-      tp.font='700 24px Charm,"IBM Plex Sans Thai Looped",serif';tp.fillStyle="#fff3d6";
-      if(!l.lines)l.lines=wrapText(l.text,mw);
-      for(const s of l.lines){tp.fillText(s,x,y);y+=34}
-    }
-    tp.shadowBlur=0;tp.globalAlpha=1;
+    const a=clamp(l.life/1.2,0,1)*clamp((5.5-l.life)*3,0,1),mw=Math.min(340,W-56),x=clamp(l.x,mw/2+28,W-mw/2-28);
+    tp.font='700 22px Charm,"IBM Plex Sans Thai Looped",serif';
+    if(!l.lines)l.lines=l.text?wrapText(l.text,mw):[];
+    const h=40+l.lines.length*32;
+    let y=Math.min(l.y+50,hy-h-110);
+    if(x+mw/2+14>LB.l&&x-mw/2-14<LB.r&&y+h>LB.t&&y<LB.b)y=LB.b+10;      /* ไม่ทับโลโก้ */
+    tp.globalAlpha=a;
+    /* แถบไฮไลต์: พลุของเราเอง */
+    tp.shadowColor="rgba(255,196,107,.8)";tp.shadowBlur=16;
+    tp.fillStyle="rgba(8,12,28,.78)";tp.strokeStyle="#ffc46b";tp.lineWidth=1.5;
+    tp.beginPath();if(tp.roundRect)tp.roundRect(x-mw/2-14,y-8,mw+28,h,14);else tp.rect(x-mw/2-14,y-8,mw+28,h);
+    tp.fill();tp.shadowBlur=0;tp.stroke();
+    tp.font='600 13px "IBM Plex Sans Thai Looped",sans-serif';tp.fillStyle="#ffc46b";
+    tp.fillText("พลุอวยพรของคุณ · "+l.name,x,y);y+=24;
+    tp.font='700 22px Charm,"IBM Plex Sans Thai Looped",serif';tp.fillStyle="#fff3d6";
+    for(const s of l.lines){tp.fillText(s,x,y);y+=32}
+    tp.globalAlpha=1;
   }
 }
 
 /* ---------- โคมลอย (คำอวยพร) ---------- */
 let lanterns=[];
 function setLanterns(items){
-  lanterns=items.slice(0,small?8:14).map(w=>{
+  lanterns=items.filter(w=>isMine(w.id)).concat(items.filter(w=>!isMine(w.id))).slice(0,small?8:14).map(w=>{
     const a=hash(w.id),b=hash(w.id+"b");
-    return{id:w.id,text:w.text,name:w.name,st:0,sx:.06+a*.88,ph:b,sp:.007+a*.006,size:(small?9:11)+b*7,x:0,y:-99};
+    return{id:w.id,text:w.text,name:w.name,st:0,me:isMine(w.id),sx:.06+a*.88,ph:b,sp:.007+a*.006,size:(small?9:11)+b*7,x:0,y:-99};
   });
 }
 const LGLOW=["255,170,70","255,90,60","255,240,200","255,120,180","255,225,120"];
@@ -479,8 +498,9 @@ function drawLanterns(){
       tp.lineTo(x+s*.5,y+s);tp.closePath();tp.fill();
       tp.fillStyle="#fff6d0";tp.beginPath();tp.ellipse(x,y+s*.9,s*.22,s*.14,0,0,6.283);tp.fill();
     }
-    tp.font='700 16px Charm,"IBM Plex Sans Thai Looped",serif';tp.textAlign="center";tp.textBaseline="top";tp.fillStyle="rgba(255,224,170,.92)";
-    tp.shadowColor="rgba(0,0,0,.9)";tp.shadowBlur=5;tp.fillText(l.name,x,y+s*(st===1?1.8:1.1)+5);tp.shadowBlur=0;
+    tp.font='700 16px Charm,"IBM Plex Sans Thai Looped",serif';tp.textAlign="center";tp.textBaseline="top";tp.fillStyle=l.me?"#fff":"rgba(255,224,170,.92)";
+    if(l.me){tp.strokeStyle="#ffe08a";tp.lineWidth=2;tp.shadowColor="#ffc46b";tp.shadowBlur=12;tp.beginPath();tp.arc(x,y,s*2,0,6.283);tp.stroke()}
+    tp.shadowColor="rgba(0,0,0,.9)";tp.shadowBlur=5;tp.fillText(l.me?l.name+" (คุณ)":l.name,x,y+s*(l.me?2:1.1)+5);tp.shadowBlur=0;
     tp.globalAlpha=1;
   }
 }
@@ -499,7 +519,7 @@ function frame(ms){
   const dt=Math.min(.05,(ms-prev)/1000||0);prev=ms;clock+=dt;
   if(!calm&&clock-lastLaunch>4.5&&clock>nextAmbient){
     const w=nextOldWish();
-    launch(R(.12,.88),R(.16,.5),w?w.h:R(0,360),w?w.k:Math.random()*KINDS|0,false,0,w?{name:w.name,text:w.text}:undefined,w?w.e:0);lastLaunch=clock-4.5;nextAmbient=clock+R(2.5,6);
+    launch(R(.12,.88),R(.16,.5),w?w.h:R(0,360),w?w.k:Math.random()*KINDS|0,false,0,w&&isMine(w.id)?{name:w.name,text:w.text}:undefined,w?w.e:0);lastLaunch=clock-4.5;nextAmbient=clock+R(2.5,6);
   }
   stepFx(dt);
   tp.clearRect(0,0,W,H);
@@ -624,33 +644,21 @@ $("musicBtn").addEventListener("click",()=>{
   if(wantMusic)startMusic();else music.pause();
 });
 musicLabel();
-/* เข้าเว็บแล้วลองเล่นทันที ถ้าเบราว์เซอร์ไม่อนุญาต จะขึ้นหน้าต้อนรับให้แตะหนึ่งครั้ง */
+/* หน้าต้อนรับ: แตะหนึ่งครั้งเพื่อเข้าเว็บ */
 function closeGate(){
   const g=$("gate");if(g.hidden||g.classList.contains("out"))return;
   g.classList.add("out");setTimeout(()=>g.hidden=true,600);
   launch(.5,.3,42,1,true);launch(.25,.4,198,0,false,.4);launch(.75,.4,328,3,false,.7);
 }
 $("gate").addEventListener("click",closeGate);
-if(wantMusic){
-  music.src=MUSIC_FILE;
-  const p=music.play();
-  if(p&&p.then)p.then(()=>{unlocked=true},()=>{$("gate").hidden=false});
-}
+$("gate").hidden=false;   /* เพลงเริ่มเมื่อแตะหน้าต้อนรับ ไม่เล่นเองตอนเปิด */
 
 /* ---------- นับถอยหลัง ---------- */
 const TH=n=>String(n).padStart(2,"0");
 let celebrated=false;
 function tick(){
-  const now=new Date(),y=now.getFullYear();
-  if(now.getMonth()===0&&now.getDate()<=3){
-    $("headline").textContent="สวัสดีปีใหม่ "+(y+543);
-    $("countdown").textContent="ขอให้เป็นปีที่ดีของทุกคน";
-    if(!celebrated&&now.getDate()===1&&now.getHours()===0&&now.getMinutes()<2){celebrated=true;finale()}
-    celebrated=true;return;
-  }
-  const ms=new Date(y+1,0,1)-now,d=Math.floor(ms/864e5),h=Math.floor(ms/36e5)%24,m=Math.floor(ms/6e4)%60,s=Math.floor(ms/1e3)%60;
-  $("countdown").innerHTML="";
-  $("countdown").append("อีก ",Object.assign(document.createElement("b"),{textContent:(d?d+" วัน ":"")+TH(h)+":"+TH(m)+":"+TH(s)})," จะถึงปี "+(y+1+543));
+  const now=new Date();
+  if(!celebrated&&now.getMonth()===0&&now.getDate()===1&&now.getHours()===0&&now.getMinutes()<2){celebrated=true;finale()}
 }
 function finale(){for(let i=0;i<44;i++)launch(R(.08,.92),R(.1,.6),R(0,360),Math.random()*KINDS|0,i%4===0,i*.42+R(0,.3))}
 resize();setInterval(drawSky,60000);
@@ -659,6 +667,9 @@ tick();setInterval(tick,1000);
 /* ---------- ร่วมกัน: room (พลุสด) + db (คำอวยพร) ---------- */
 let remote=[],localOnly=[];
 const mine=new Set(),status=$("status"),note=$("note");
+try{for(const id of JSON.parse(localStorage.getItem("ny-mine")||"[]"))mine.add(String(id))}catch(e){}
+function saveMine(){try{localStorage.setItem("ny-mine",JSON.stringify([...mine].slice(-60)))}catch(e){}}
+function isMine(id){return mine.has(id)||localOnly.some(x=>x.id===id)}
 let lastWish="";try{lastWish=(localStorage.getItem("ny-wish")||"").slice(0,120)}catch(e){}
 const myName=()=>$("name").value.trim().slice(0,24)||"เพื่อนคนหนึ่ง";
 const pickedHue=()=>{const v=+new FormData($("form")).get("hue");return v<0?Math.round(R(0,360)):v};
@@ -680,14 +691,16 @@ function showBubble(l){
   clearTimeout(bubbleTimer);bubbleTimer=setTimeout(()=>b.hidden=true,5000);
 }
 
+/* show=true เฉพาะคำอวยพรของเราเอง ของคนอื่นมีแค่พลุ (อ่านได้โดยแตะโคมลอย) */
 const swQueue=[];let swBusy=false;
-function skyWish(w){
-  swQueue.push(w);if(swBusy)return;swBusy=true;
+function skyWish(w,show){
+  swQueue.push({w,show});if(swBusy)return;swBusy=true;
   (function next(){
-    const q=swQueue.shift();if(!q){swBusy=false;return}
-    $("swText").textContent=q.text;$("swName").textContent="จาก "+q.name;$("skywish").classList.add("on");
-    const h=q.h,k=q.k,ef=q.e;launch(.5,.3,h,k,true,0,undefined,ef);launch(.26,.4,(h+40)%360,k,false,.5,undefined,ef);launch(.74,.4,(h+320)%360,k,false,.8,undefined,ef);launch(.5,.16,h,k,true,1.5,undefined,ef);
-    setTimeout(()=>{$("skywish").classList.remove("on");setTimeout(next,1300)},4600);
+    const it=swQueue.shift();if(!it){swBusy=false;return}
+    const q=it.w,h=q.h,k=q.k,ef=q.e;
+    if(it.show){$("swText").textContent=q.text;$("swName").textContent="คำอวยพรของคุณ · "+q.name;$("skywish").classList.add("on")}
+    launch(.5,.3,h,k,true,0,undefined,ef);launch(.26,.4,(h+40)%360,k,false,.5,undefined,ef);launch(.74,.4,(h+320)%360,k,false,.8,undefined,ef);
+    setTimeout(()=>{$("skywish").classList.remove("on");setTimeout(next,it.show?1300:600)},it.show?4600:1800);
   })();
 }
 
@@ -707,6 +720,7 @@ function renderList(){
     const li=document.createElement("li"),s=document.createElement("strong"),m=document.createElement("small");
     s.textContent=w.text;m.textContent="จาก "+w.name;
     if(w.t){const tm=document.createElement("time");tm.textContent=new Date(w.t).toLocaleString("th-TH",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});m.append(tm)}
+    if(isMine(w.id)){li.className="mine";m.prepend(Object.assign(document.createElement("b"),{textContent:"ของคุณ · "}))}
     li.append(s,m);ul.append(li);
   }
   setLanterns(all);
@@ -718,14 +732,14 @@ $("form").addEventListener("submit",async e=>{
   const w=clean({text:$("wish").value,name:$("name").value,h:pickedHue()%360+(pickedKind()*100+pickedEff()*10)/1000,t:Date.now()},"me"+Date.now());
   if(!w)return;
   try{localStorage.setItem("ny-name",$("name").value.trim())}catch(e){}
-  $("wish").value="";markPreset();skyWish(w);setPanel(false);try{localStorage.setItem("ny-sent","1")}catch(e){}lastWish=w.text;try{localStorage.setItem("ny-wish",lastWish)}catch(e){}
+  $("wish").value="";markPreset();skyWish(w,true);setPanel(false);try{localStorage.setItem("ny-sent","1")}catch(e){}lastWish=w.text;try{localStorage.setItem("ny-wish",lastWish)}catch(e){}
   localOnly.unshift(w);renderList();
   if(!SHEET_API){saveLocal();note.textContent="ยังไม่ได้เชื่อม Google Sheet คำอวยพรนี้จึงเก็บไว้ในเครื่องนี้เท่านั้น";return}
   $("sendBtn").disabled=true;
   try{
     const r=await fetch(SHEET_API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({name:w.name,text:w.text,h:w.enc})});
     const j=await r.json();if(!j.ok||!j.id)throw new Error(j.error||"save failed");
-    mine.add(j.id);w.id=j.id;seen.add(j.id);
+    mine.add(j.id);saveMine();w.id=j.id;seen.add(j.id);
     note.textContent="ปล่อยคำอวยพรขึ้นฟ้าแล้ว ทุกคนที่เปิดเว็บนี้จะเห็น";
     poll();
   }catch(err){note.textContent="บันทึกลง Google Sheet ไม่สำเร็จ คำอวยพรนี้เห็นเฉพาะคุณ ลองส่งอีกครั้งได้"}
@@ -761,7 +775,7 @@ async function poll(){
     localOnly=localOnly.filter(w=>!remote.some(x=>x.id===w.id));
     for(const w of remote){
       if(seen.has(w.id))continue;seen.add(w.id);
-      if(!firstPoll&&!mine.has(w.id))skyWish(w);
+      if(!firstPoll&&!mine.has(w.id))skyWish(w,false);
     }
     firstPoll=false;$("empty").textContent="ยังไม่มีคำอวยพร เป็นคนแรกได้เลย";renderList();
   }catch(e){if(firstPoll)$("empty").textContent="ยังโหลดคำอวยพรจาก Google Sheet ไม่ได้ กำลังลองต่อ…"}
@@ -783,4 +797,4 @@ connect();
 })();
 </script>
 </body>
-</html>
+</html>โ
